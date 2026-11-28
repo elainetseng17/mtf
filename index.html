@@ -14,6 +14,10 @@
 :root{--bg:#0f1115;--card:#171a21;--tx:#e8eaed;--mut:#8b93a1;--up:#16c784;--dn:#ea3943;--neu:#4b5563;--warn:#f0a020;--line:#252a33}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:640px;background:var(--bg);color:var(--tx);font-family:-apple-system,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;padding:12px;padding-top:calc(max(20px,env(safe-area-inset-top)) + 28px);padding-bottom:max(24px,env(safe-area-inset-bottom))}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+.foot button{background:var(--card);color:var(--tx);border:1px solid var(--mut);border-radius:8px;padding:4px 12px;font-size:12px;cursor:pointer;margin:4px 3px}
+.foot label{display:inline-flex;align-items:center;gap:4px;margin:4px 6px}
+.conn{margin-top:6px;font-size:12px;color:var(--tx);line-height:1.6;text-align:left;white-space:pre-line}
 button{font-family:inherit}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .seg{display:flex;background:var(--card);border-radius:10px;padding:3px;gap:2px}
@@ -195,7 +199,7 @@ canvas.dragging{cursor:grabbing}
   <div class="row"><span>方向更新</span><span id="sigage">--</span></div>
 </div>
 <div class="err" id="err"></div>
-<div class="foot"><div class="conn" id="conn"></div><div><button id="chk">連線檢查</button><label><input type="checkbox" id="awake" checked>螢幕保持亮著</label><label><input type="checkbox" id="snd" checked>提醒音/震動</label></div><div>資料直接從你的裝置連到交易所公開行情,不下單、不用 API 金鑰。</div><div>輔助參考,非交易建議;下單與風控由你自行決定</div></div>
+<div class="foot"><div class="conn" id="conn"></div><div><button id="chk">連線檢查</button><label><input type="checkbox" id="awake" checked>螢幕保持亮著</label><label><input type="checkbox" id="snd" checked>提醒音/震動</label></div><div>資料直接從你的裝置連到交易所公開行情,不下單、不用 API 金鑰。頁面開著、螢幕亮著才會更新與提醒。</div><div>輔助參考,非交易建議;下單與風控由你自行決定</div></div>
 <script>
 /* ======================================================================
    核心:指標、多空判斷、0.5 右側進場計畫、交易所連線、掃描、釘選
@@ -978,7 +982,7 @@ async function marketFetch(){
 const $=id=>document.getElementById(id);
 const EXS=[{"key":"bybit","name":"Bybit"},{"key":"bitunix","name":"Bitunix"}];
 const TFS=['5m','15m','1h','4h'];
-let prevTab='scan', EX='Core.ex', tab=''scan'', curTf='LS.get('mtf_tf','15m')', lastPrice=null, flashT=null, lastState=null;
+let prevTab='scan', EX=Core.ex, tab='scan', curTf=LS.get('mtf_tf','15m'), lastPrice=null, flashT=null, lastState=null;
 let scanS=null, lastStart=0, curSym=null;
 const COL={fib:'#f0a020',entry:'#4da3ff',sl:'#ea3943',tp:'#16c784',cur:'#e8eaed'};
 const VIEW={count:80, shift:0, anchorT:null, yLo:null, yHi:null, lastLo:null, lastHi:null};   /* yLo/yHi=手動價格範圍(null=自動) */   /* count=畫面顯示幾根;shift=往回捲了幾根(0=最新) */
@@ -1008,7 +1012,7 @@ function stamp(t,withDate){
 function exName(k){ const e=EXS.find(x=>x.key===k); return e ? e.name : k; }
 
 /* ---------- 交易所 / 級別 / 分頁 ---------- */
-function exChanged(){}
+function exChanged(){ LS.set('mtf_ex',EX); }
 function mkExButtons(){
   const box=$('exsel'); box.textContent='';
   const mb=mk('button', tab==='market'?'on':'', '市場');
@@ -1030,7 +1034,7 @@ function mkTfButtons(){
   const box=$('tfsel'); box.textContent='';
   TFS.forEach(t=>{
     const b=mk('button', t===curTf?'on':'', t); b.dataset.tf=t;
-    b.onclick=()=>{ curTf=t; resetView(); mkTfButtons(); if(tab==='scan') startScan(); else tick(); };
+    b.onclick=()=>{ curTf=t; LS.set('mtf_tf',t); resetView(); mkTfButtons(); if(tab==='scan') startScan(); else tick(); };
     box.appendChild(b);
   });
   paintTf();
@@ -1576,7 +1580,7 @@ $('symgo').onclick=()=>{ const v=$('syminp').value.trim(); if(v) openSym(v.toUpp
 $('syminp').addEventListener('keydown',e=>{ if(e.key==='Enter') $('symgo').click(); });
 document.querySelectorAll('#tabs button').forEach(b=>{ b.onclick=()=>setTab(b.dataset.tab); });
 window.addEventListener('resize',()=>{ if(lastState) drawChart(lastState); });
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ sigLast=0; kick(); pollPins(); if(tab==='scan') pollScan(); else if(tab==='monitor') tick(); } });
+
 mkExButtons(); mkTfButtons(); setTab(tab); pollPins(); setInterval(pollPins,2000);
 setInterval(()=>{ if(tab==='monitor') tick(); else if(tab==='scan') pollScan(); },1000);
 setInterval(()=>{ if(tab==='market') loadMarket(false); },60000);
@@ -2301,7 +2305,7 @@ function simBuildManualBox(tv){
 
   const lTp=mk('label','','止盈價 (可留空自動設4%)');
   const iTp=document.createElement('input');
-  iTp.id='sim_man_tp'; iTp.type='number'; iSl.step='any'; iTp.inputMode='decimal'; iTp.placeholder='自動';
+  iTp.id='sim_man_tp'; iTp.type='number'; iTp.step='any'; iTp.inputMode='decimal'; iTp.placeholder='自動';
   lTp.appendChild(iTp); g.appendChild(lTp);
 
   box.appendChild(g);
